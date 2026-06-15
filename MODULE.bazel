@@ -1,0 +1,46 @@
+module(
+    name = "roadlog",
+    version = "0.1.0",
+    compatibility_level = 1,
+)
+
+bazel_dep(name = "rules_cc", version = "0.0.9")
+bazel_dep(name = "rules_pkg", version = "0.10.1")
+bazel_dep(name = "rules_proto", version = "6.0.2")
+bazel_dep(name = "rules_python", version = "0.34.0")
+
+bazel_dep(name = "abseil-cpp", version = "20250127.1", repo_name = "com_google_absl")
+bazel_dep(name = "gflags", version = "2.2.2", repo_name = "com_github_gflags_gflags")
+bazel_dep(name = "googletest", version = "1.17.0", repo_name = "com_google_googletest")
+bazel_dep(name = "protobuf", version = "29.0", repo_name = "com_google_protobuf")
+
+bazel_dep(name = "wheelos_core", version = "1.0.0")
+bazel_dep(name = "wheelos_common_msgs", version = "0.1.3")
+
+archive_override(
+    module_name = "wheelos_common_msgs",
+    integrity = "sha256-Ba+Y1bkxP9w3pBFL1ydZMyG9eBBDISiu9E91bMDhBq0=",
+    strip_prefix = "common_msgs-0.1.3",
+    urls = ["file:///home/humble/01code/bazel-central-registry/modules/wheelos_common_msgs/0.1.3/common_msgs-0.1.3.tar.gz"],
+)
+
+archive_override(
+    module_name = "fastcdr",
+    integrity = "sha256-jwlZj9GnnvruJvSRjeEIP0b8WjKbNZU97rt0tZQE4Tc=",
+    strip_prefix = "Fast-CDR-2.2.7",
+    urls = ["file:///home/humble/01code/bazel-central-registry/modules/wheelos_fastcdr/2.2.7/Fast-CDR-2.2.7.tar.gz"],
+)
+
+archive_override(
+    module_name = "fastdds",
+    integrity = "sha256-qaYrXyHT0k9uG81guvT6371Kwf/Y8M9rZwlMlelmd0M=",
+    strip_prefix = "Fast-DDS-2.14.6",
+    urls = ["file:///home/humble/01code/bazel-central-registry/modules/wheelos_fastdds/2.14.6/Fast-DDS-2.14.6.tar.gz"],
+)
+
+archive_override(
+    module_name = "platforms",
+    integrity = "sha256-LqXvPKiI0eVmE/lUQ/ccZ9eCR9zdwNqr/8X/PF2K0qI=",
+    strip_prefix = "platforms-0.0.11",
+    urls = ["file:///home/humble/01code/bazel-central-registry/modules/platforms/0.0.11/platforms-0.0.11.tar.gz"],
+)
