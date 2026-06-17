@@ -96,6 +96,11 @@ bool RoadlogEventExporter::Export(const RoadlogEventExportPlan& plan) const {
              << " end_ns=" << segment.end_time << " bytes=" << segment.bytes
              << "\n";
   }
+  manifest.flush();
+  if (!manifest.good()) {
+    AERROR << "failed to flush event manifest: " << manifest_path;
+    return false;
+  }
   return true;
 }
 
@@ -120,7 +125,12 @@ bool RoadlogEventExporter::CopyFile(const std::string& source_path,
     return false;
   }
   output << input.rdbuf();
-  return input.good() || input.eof();
+  output.flush();
+  if (!output.good()) {
+    AERROR << "failed to write target segment: " << target_path;
+    return false;
+  }
+  return input.eof();
 }
 
 }  // namespace data

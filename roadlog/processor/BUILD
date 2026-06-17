@@ -43,6 +43,58 @@ cc_test(
 )
 
 cc_library(
+    name = "roadlog_sequential_writer",
+    srcs = ["roadlog_sequential_writer.cc"],
+    hdrs = ["roadlog_sequential_writer.h"],
+    deps = [
+        "@wheelos_core//cyber/common:log",
+    ],
+)
+
+cc_library(
+    name = "roadlog_runtime_metrics",
+    srcs = ["roadlog_runtime_metrics.cc"],
+    hdrs = ["roadlog_runtime_metrics.h"],
+    deps = [
+        "//roadlog/common:spsc_ring_buffer",
+        ":roadlog_sequential_writer",
+        "@wheelos_core//cyber/common:log",
+        "@com_google_absl//absl/strings",
+    ],
+)
+
+cc_test(
+    name = "roadlog_runtime_metrics_test",
+    size = "small",
+    srcs = ["roadlog_runtime_metrics_test.cc"],
+    deps = [
+        ":roadlog_runtime_metrics",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "roadlog_release_gate_test",
+    size = "small",
+    srcs = ["roadlog_release_gate_test.cc"],
+    deps = [
+        ":roadlog_runtime_metrics",
+        ":roadlog_release_gate",
+        "//roadlog/proto:smart_recorder_triggers_cc_proto",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
+cc_library(
+    name = "roadlog_release_gate",
+    hdrs = ["roadlog_release_gate.h"],
+    deps = [
+        ":roadlog_runtime_metrics",
+        "//roadlog/proto:smart_recorder_triggers_cc_proto",
+    ],
+)
+
+cc_library(
     name = "roadlog_export_scheduler",
     srcs = ["roadlog_export_scheduler.cc"],
     hdrs = ["roadlog_export_scheduler.h"],
@@ -133,7 +185,9 @@ cc_library(
         ":roadlog_lifecycle_coordinator",
         ":roadlog_recording_service",
         ":roadlog_segment_manager",
+        ":roadlog_runtime_metrics",
         ":roadlog_trigger_manager",
+        ":roadlog_release_gate",
         "//roadlog:topic_gflags",
         "@wheelos_core//cyber",
         "@wheelos_core//cyber/common:file",

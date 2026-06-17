@@ -40,6 +40,12 @@ bool RoadlogLifecycleCoordinator::IsTerminating() const {
   return terminating_.load();
 }
 
+void RoadlogLifecycleCoordinator::SetPassiveTriggerPeriod(
+    const std::chrono::milliseconds passive_trigger_period) {
+  passive_trigger_period_ = passive_trigger_period;
+  next_passive_tick_ = std::chrono::steady_clock::now() + passive_trigger_period_;
+}
+
 bool RoadlogLifecycleCoordinator::ShouldTickPassiveTriggers(
     const std::chrono::steady_clock::time_point now) {
   if (now < next_passive_tick_) {

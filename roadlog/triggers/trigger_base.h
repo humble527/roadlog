@@ -49,6 +49,10 @@ class TriggerBase {
 
   virtual std::set<std::string> GetObservedChannels() const { return {}; }
   virtual bool IsPeriodicTrigger() const { return false; }
+  bool IsBackgroundTrigger() const {
+    return trigger_obj_ != nullptr &&
+           trigger_obj_->priority() == Trigger::P2_BACKGROUND;
+  }
 
   const std::string& GetTriggerName() const { return trigger_name_; }
   bool IsEnabled() const {

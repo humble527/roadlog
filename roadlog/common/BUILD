@@ -8,6 +8,11 @@ cc_library(
 )
 
 cc_library(
+    name = "spsc_ring_buffer",
+    hdrs = ["spsc_ring_buffer.h"],
+)
+
+cc_library(
     name = "trigger_arbiter",
     srcs = ["trigger_arbiter.cc"],
     hdrs = ["trigger_arbiter.h"],
@@ -50,4 +55,14 @@ cc_test(
         "@com_google_googletest//:gtest_main",
     ],
     tags = ["stress", "resource"],
+)
+
+cc_test(
+    name = "spsc_ring_buffer_test",
+    size = "small",
+    srcs = ["spsc_ring_buffer_test.cc"],
+    deps = [
+        ":spsc_ring_buffer",
+        "@com_google_googletest//:gtest_main",
+    ],
 )

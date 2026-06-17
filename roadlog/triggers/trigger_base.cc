@@ -21,6 +21,22 @@
 namespace apollo {
 namespace data {
 
+namespace {
+
+TriggerPriority MapPriority(const Trigger::TriggerPriority priority) {
+  switch (priority) {
+    case Trigger::P0_CRITICAL:
+      return TriggerPriority::kP0Critical;
+    case Trigger::P2_BACKGROUND:
+      return TriggerPriority::kP2Background;
+    case Trigger::P1_IMPORTANT:
+    default:
+      return TriggerPriority::kP1Important;
+  }
+}
+
+}  // namespace
+
 bool TriggerBase::Init(const SmartRecordTrigger& trigger_conf,
                        TriggerEventHandler event_handler) {
   LockTrigger(trigger_conf);
@@ -76,6 +92,7 @@ void TriggerBase::TriggerIt(const uint64_t msg_time) const {
   trigger_event.description = trigger_obj_->description();
   trigger_event.group = IsPeriodicTrigger() ? TriggerGroup::kPeriodicSnapshot
                                             : TriggerGroup::kIncident;
+  trigger_event.priority = MapPriority(trigger_obj_->priority());
   trigger_event.trigger_time = msg_time;
   trigger_event.backward_time = backward_time;
   trigger_event.forward_time = forward_time;

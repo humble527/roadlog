@@ -39,6 +39,19 @@ TEST(TriggerArbiterTest, MergesOverlappingIncidentTriggers) {
   EXPECT_EQ(2U, second.trigger_summaries.size());
 }
 
+TEST(TriggerArbiterTest, PreservesHighestPriorityAcrossMergedEvents) {
+  TriggerArbiter arbiter;
+  auto background =
+      MakeIncidentTrigger("RegularIntervalTrigger", 100, 10, 20, 5);
+  background.priority = TriggerPriority::kP2Background;
+  auto critical = MakeIncidentTrigger("EmergencyModeTrigger", 110, 10, 20, 5);
+  critical.priority = TriggerPriority::kP0Critical;
+
+  (void)arbiter.RegisterTrigger(background);
+  const auto merged = arbiter.RegisterTrigger(critical);
+  EXPECT_EQ(TriggerPriority::kP0Critical, merged.highest_priority);
+}
+
 TEST(TriggerArbiterTest, ReopensIncidentWithinCooldownWindow) {
   TriggerArbiter arbiter;
   const auto first =

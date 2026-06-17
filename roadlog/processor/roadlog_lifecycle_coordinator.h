@@ -31,6 +31,7 @@ class RoadlogLifecycleCoordinator {
   void RequestTerminate();
   bool IsTerminating() const;
 
+  void SetPassiveTriggerPeriod(std::chrono::milliseconds passive_trigger_period);
   bool ShouldTickPassiveTriggers(std::chrono::steady_clock::time_point now);
   bool ShouldPublishRecordingStatus(std::chrono::steady_clock::time_point now);
 

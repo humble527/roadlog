@@ -37,6 +37,15 @@ TEST(RoadlogLifecycleCoordinatorTest, TicksAtConfiguredPeriods) {
   EXPECT_FALSE(coordinator.ShouldPublishRecordingStatus(status_due));
 }
 
+TEST(RoadlogLifecycleCoordinatorTest, SupportsDynamicPassivePeriodUpdates) {
+  RoadlogLifecycleCoordinator coordinator(200ms, 1s);
+  coordinator.Start();
+
+  const auto base = std::chrono::steady_clock::now();
+  coordinator.SetPassiveTriggerPeriod(50ms);
+  EXPECT_TRUE(coordinator.ShouldTickPassiveTriggers(base + 60ms));
+}
+
 }  // namespace
 }  // namespace data
 }  // namespace apollo

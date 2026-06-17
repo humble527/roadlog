@@ -13,10 +13,17 @@ enum class TriggerGroup {
   kPeriodicSnapshot = 1,
 };
 
+enum class TriggerPriority {
+  kP0Critical = 0,
+  kP1Important = 1,
+  kP2Background = 2,
+};
+
 struct TriggerEvent {
   std::string trigger_name;
   std::string description;
   TriggerGroup group = TriggerGroup::kIncident;
+  TriggerPriority priority = TriggerPriority::kP1Important;
   uint64_t trigger_time = 0;
   uint64_t backward_time = 0;
   uint64_t forward_time = 0;
@@ -29,6 +36,7 @@ struct TriggerSummary {
   std::string trigger_name;
   std::string description;
   TriggerGroup group = TriggerGroup::kIncident;
+  TriggerPriority priority = TriggerPriority::kP1Important;
   uint64_t first_trigger_time = 0;
   uint64_t last_trigger_time = 0;
   uint64_t backward_time = 0;
@@ -40,6 +48,7 @@ struct TriggerSummary {
 struct ArbitratedEvent {
   uint64_t event_id = 0;
   TriggerGroup group = TriggerGroup::kIncident;
+  TriggerPriority highest_priority = TriggerPriority::kP2Background;
   uint64_t first_trigger_time = 0;
   uint64_t last_trigger_time = 0;
   uint64_t window_begin_time = 0;

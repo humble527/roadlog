@@ -40,8 +40,11 @@ class RoadlogEventManager {
                          RoadlogEventExportPlan* plan);
   void FinalizeExport(const RoadlogEventExportPlan& plan, bool exported,
                       RoadlogSegmentManager* segment_manager);
+  void SetDynamicSlicePolicy(double p0_scale, double p1_scale, double p2_scale);
+  void SetDropBackgroundEvents(bool drop_background_events);
 
  private:
+  TriggerEvent ApplyDynamicSlice(const TriggerEvent& event) const;
   bool EventMatchesPlan(const ArbitratedEvent& event,
                         const RoadlogEventExportPlan& plan) const;
   void UpdateEventStateLocked(const ArbitratedEvent& event,
@@ -52,6 +55,10 @@ class RoadlogEventManager {
   TriggerArbiter trigger_arbiter_;
   std::mutex mutex_;
   std::unordered_map<uint64_t, RoadlogEventState> events_;
+  bool drop_background_events_ = false;
+  double p0_slice_scale_ = 1.0;
+  double p1_slice_scale_ = 1.0;
+  double p2_slice_scale_ = 1.0;
 };
 
 }  // namespace data

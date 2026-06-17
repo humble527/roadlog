@@ -9,12 +9,19 @@ message RecordSegmentSetting {
 }
 
 message Trigger {
+  enum TriggerPriority {
+    P0_CRITICAL = 0;
+    P1_IMPORTANT = 1;
+    P2_BACKGROUND = 2;
+  }
+
   optional string trigger_name = 1;
   optional bool enabled = 2;
   optional double backward_time = 3;
   optional double forward_time = 4;
   optional string description = 5;
   optional double cooldown_time = 6 [default = 5.0];
+  optional TriggerPriority priority = 7 [default = P1_IMPORTANT];
 }
 
 message ChannelRateLimit {
@@ -43,9 +50,36 @@ message RecorderPolicy {
   optional LargeMessagePolicy large_message_policy = 5;
 }
 
+message ChannelFrequencyGuard {
+  // Incoming messages with smaller interval are treated as abnormal bursts.
+  optional double min_interval_ms = 1 [default = 5.0];
+  // During lock period, faulty channels are hard-capped to this safe rate.
+  optional double safety_max_rate_hz = 2 [default = 10.0];
+  optional int32 lock_duration_sec = 3 [default = 10];
+}
+
+message RuntimeProtectionPolicy {
+  // Storage pressure thresholds with hysteresis.
+  optional double storage_pause_p2_ratio = 1 [default = 0.90];
+  optional double storage_resume_p2_ratio = 2 [default = 0.80];
+  // CPU overload thresholds with hysteresis.
+  optional double cpu_overload_ratio = 3 [default = 0.95];
+  optional double cpu_recover_ratio = 4 [default = 0.80];
+  // Passive trigger tick frequencies used for overload throttling.
+  optional double normal_passive_trigger_hz = 5 [default = 10.0];
+  optional double degraded_passive_trigger_hz = 6 [default = 2.0];
+  // Best-effort low-priority runtime isolation.
+  optional bool enable_thread_isolation = 7 [default = true];
+  optional bool prefer_sched_idle = 8 [default = true];
+  optional int32 process_nice = 9 [default = 19];
+  repeated string cgroup_paths = 10;
+  optional ChannelFrequencyGuard channel_frequency_guard = 11;
+}
+
 message SmartRecordTrigger {
   optional RecordSegmentSetting segment_setting = 1;
   repeated Trigger triggers = 2;
   optional int32 ring_segment_count = 3 [default = 24];
   optional RecorderPolicy recorder_policy = 4;
+  optional RuntimeProtectionPolicy runtime_protection = 5;
 }

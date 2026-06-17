@@ -16,6 +16,8 @@
 
 #include "roadlog/processor/roadlog_trigger_manager.h"
 
+#include <algorithm>
+
 #include "cyber/common/log.h"
 #include "cyber/message/raw_message.h"
 #include "cyber/record/record_message.h"
@@ -37,6 +39,7 @@ bool RoadlogTriggerManager::Init(
     AERROR << "smart recorder node must not be null";
     return false;
   }
+  LoadChannelFrequencyGuard(trigger_conf);
   return InitTriggers(trigger_conf) && InitTriggerReaders();
 }
 
@@ -104,6 +107,9 @@ void RoadlogTriggerManager::TickPassiveTriggers() {
   tick.time = Time::Now().ToNanosecond();
   std::lock_guard<std::mutex> lock(trigger_mutex_);
   for (auto* trigger : passive_triggers_) {
+    if (drop_background_triggers_ && trigger->IsBackgroundTrigger()) {
+      continue;
+    }
     trigger->Pull(tick);
   }
 }
@@ -127,6 +133,83 @@ std::set<std::string> RoadlogTriggerManager::GetRequiredChannels() const {
   return channels;
 }
 
+void RoadlogTriggerManager::SetDropBackgroundTriggers(
+    const bool drop_background_triggers) {
+  std::lock_guard<std::mutex> lock(event_mutex_);
+  drop_background_triggers_ = drop_background_triggers;
+}
+
+void RoadlogTriggerManager::PurgePendingBackgroundTriggers() {
+  std::lock_guard<std::mutex> lock(event_mutex_);
+  size_t purged = 0;
+  pending_trigger_events_.erase(
+      std::remove_if(pending_trigger_events_.begin(),
+                     pending_trigger_events_.end(),
+                     [&purged](const TriggerEvent& event) {
+                       if (event.priority == TriggerPriority::kP2Background) {
+                         ++purged;
+                         return true;
+                       }
+                       return false;
+                     }),
+      pending_trigger_events_.end());
+  background_drop_count_.fetch_add(purged);
+}
+
+uint64_t RoadlogTriggerManager::GetDroppedTriggerCount() const {
+  return guarded_drop_count_.load() + background_drop_count_.load();
+}
+
+void RoadlogTriggerManager::LoadChannelFrequencyGuard(
+    const SmartRecordTrigger& trigger_conf) {
+  if (!trigger_conf.has_runtime_protection() ||
+      !trigger_conf.runtime_protection().has_channel_frequency_guard()) {
+    return;
+  }
+  const auto& guard = trigger_conf.runtime_protection().channel_frequency_guard();
+  if (guard.min_interval_ms() > 0.0) {
+    anomaly_min_interval_ns_ =
+        static_cast<uint64_t>(guard.min_interval_ms() * 1000000.0);
+  }
+  if (guard.lock_duration_sec() > 0) {
+    anomaly_lock_duration_ns_ = static_cast<uint64_t>(guard.lock_duration_sec()) *
+                                1000000000ULL;
+  }
+  if (guard.safety_max_rate_hz() > 0.0) {
+    safety_min_interval_ns_ =
+        static_cast<uint64_t>(1000000000.0 / guard.safety_max_rate_hz());
+  }
+}
+
+bool RoadlogTriggerManager::ShouldDropMessageForChannel(
+    const std::string& channel_name, const uint64_t now) {
+  auto& state = channel_guard_state_[channel_name];
+  if (state.last_received_time != 0 &&
+      now - state.last_received_time < anomaly_min_interval_ns_) {
+    state.lock_until_time =
+        std::max(state.lock_until_time, now + anomaly_lock_duration_ns_);
+    if (now - state.last_warn_time > 1000000000ULL) {
+      state.last_warn_time = now;
+      AWARN << "ERR_CHANNEL_FREQUENCY_OVERFLOW: " << channel_name
+            << " interval_ns=" << (now - state.last_received_time)
+            << " safety_min_interval_ns=" << safety_min_interval_ns_;
+    }
+  }
+  state.last_received_time = now;
+  const uint64_t required_interval =
+      now < state.lock_until_time ? safety_min_interval_ns_ : 0;
+  if (required_interval == 0) {
+    return false;
+  }
+  if (state.last_forwarded_time != 0 &&
+      now - state.last_forwarded_time < required_interval) {
+    guarded_drop_count_.fetch_add(1);
+    return true;
+  }
+  state.last_forwarded_time = now;
+  return false;
+}
+
 void RoadlogTriggerManager::HandleTriggerMessage(
     const std::string& channel_name,
     const std::shared_ptr<RawMessage>& message) {
@@ -139,6 +222,9 @@ void RoadlogTriggerManager::HandleTriggerMessage(
   record_message.content = message->message;
   record_message.time = Time::Now().ToNanosecond();
   std::lock_guard<std::mutex> lock(trigger_mutex_);
+  if (ShouldDropMessageForChannel(channel_name, record_message.time)) {
+    return;
+  }
   const auto trigger_iter = channel_triggers_.find(channel_name);
   if (trigger_iter == channel_triggers_.end()) {
     return;
@@ -151,6 +237,11 @@ void RoadlogTriggerManager::HandleTriggerMessage(
 void RoadlogTriggerManager::HandleTriggerEvent(
     const TriggerEvent& trigger_event) {
   std::lock_guard<std::mutex> lock(event_mutex_);
+  if (drop_background_triggers_ &&
+      trigger_event.priority == TriggerPriority::kP2Background) {
+    background_drop_count_.fetch_add(1);
+    return;
+  }
   pending_trigger_events_.push_back(trigger_event);
 }
 

@@ -17,6 +17,8 @@
 #pragma once
 
 #include <deque>
+#include <cstdint>
+#include <atomic>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -39,10 +41,23 @@ class RoadlogTriggerManager {
   void TickPassiveTriggers();
   std::deque<TriggerEvent> DrainPendingEvents();
   std::set<std::string> GetRequiredChannels() const;
+  void SetDropBackgroundTriggers(bool drop_background_triggers);
+  void PurgePendingBackgroundTriggers();
+  uint64_t GetDroppedTriggerCount() const;
 
  private:
+  struct ChannelGuardState {
+    uint64_t last_received_time = 0;
+    uint64_t last_forwarded_time = 0;
+    uint64_t lock_until_time = 0;
+    uint64_t last_warn_time = 0;
+  };
+
   bool InitTriggers(const SmartRecordTrigger& trigger_conf);
   bool InitTriggerReaders();
+  void LoadChannelFrequencyGuard(const SmartRecordTrigger& trigger_conf);
+  bool ShouldDropMessageForChannel(const std::string& channel_name,
+                                   uint64_t now);
   void HandleTriggerMessage(
       const std::string& channel_name,
       const std::shared_ptr<apollo::cyber::message::RawMessage>& message);
@@ -56,6 +71,13 @@ class RoadlogTriggerManager {
   std::mutex trigger_mutex_;
   std::mutex event_mutex_;
   std::deque<TriggerEvent> pending_trigger_events_;
+  std::unordered_map<std::string, ChannelGuardState> channel_guard_state_;
+  bool drop_background_triggers_ = false;
+  uint64_t anomaly_min_interval_ns_ = 5000000ULL;
+  uint64_t anomaly_lock_duration_ns_ = 10ULL * 1000000000ULL;
+  uint64_t safety_min_interval_ns_ = 100000000ULL;
+  std::atomic<uint64_t> guarded_drop_count_{0};
+  std::atomic<uint64_t> background_drop_count_{0};
 };
 
 }  // namespace data

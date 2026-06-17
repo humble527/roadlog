@@ -45,6 +45,25 @@ Current implementation follows a clear and testable split:
 - Export orchestration: `RoadlogExportScheduler`
 - Trigger creation and wiring: `TriggerRegistry` + `RoadlogTriggerManager`
 - Shared trigger detection logic: `RollingDeltaDetector`
+- Runtime protection loop: CPU/storage-aware `NORMAL/DEGRADED/PROTECT` mode
+  with dynamic slice scaling and background-trigger shedding under pressure
+
+## Goals and SLOs
+
+- **Safety**: recording must not preempt perception/planning CPU; use business-core
+  isolation and lowest-priority scheduling.
+- **Performance**: P0 events should start slice freezing within `<=200ms`, and write
+  drop rate should stay below `0.1%`.
+- **Stability**: under resource pressure, the runtime should converge to a stable
+  degraded state within `30s` without oscillating start/stop behavior.
+
+## Design notes
+
+- `SpscRingBuffer` is only the in-memory cache before disk flush.
+- `RoadlogTriggerManager` owns data mining, filtering, and channel anomaly protection.
+- `RoadlogEventManager` owns arbitration, dynamic slicing, and export planning.
+- `RoadlogRuntime` owns protection transitions, thread isolation, and release gates.
+- `RoadlogSequentialWriter` is append-only and must fail closed on I/O errors.
 
 ## Tests
 

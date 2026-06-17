@@ -5,6 +5,15 @@
 namespace apollo {
 namespace data {
 
+namespace {
+
+TriggerPriority HigherPriority(const TriggerPriority lhs,
+                               const TriggerPriority rhs) {
+  return static_cast<int>(lhs) <= static_cast<int>(rhs) ? lhs : rhs;
+}
+
+}  // namespace
+
 ArbitratedEvent TriggerArbiter::RegisterTrigger(
     const TriggerEvent& trigger_event) {
   ArbitratedEvent* event = FindMergeCandidate(trigger_event);
@@ -75,6 +84,7 @@ ArbitratedEvent TriggerArbiter::CreateEvent(const TriggerEvent& trigger_event) {
   ArbitratedEvent event;
   event.event_id = next_event_id_++;
   event.group = trigger_event.group;
+  event.highest_priority = trigger_event.priority;
   event.first_trigger_time = trigger_event.trigger_time;
   event.last_trigger_time = trigger_event.trigger_time;
   event.window_begin_time = trigger_event.begin_time;
@@ -89,6 +99,8 @@ void TriggerArbiter::MergeTrigger(const TriggerEvent& trigger_event,
                                   ArbitratedEvent* event) {
   event->last_trigger_time =
       std::max(event->last_trigger_time, trigger_event.trigger_time);
+  event->highest_priority =
+      HigherPriority(event->highest_priority, trigger_event.priority);
   event->window_begin_time =
       std::min(event->window_begin_time, trigger_event.begin_time);
   event->window_end_time =
@@ -111,6 +123,7 @@ void TriggerArbiter::UpdateTriggerSummary(const TriggerEvent& trigger_event,
     summary.trigger_name = trigger_event.trigger_name;
     summary.description = trigger_event.description;
     summary.group = trigger_event.group;
+    summary.priority = trigger_event.priority;
     summary.first_trigger_time = trigger_event.trigger_time;
     summary.backward_time = trigger_event.backward_time;
     summary.forward_time = trigger_event.forward_time;

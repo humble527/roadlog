@@ -16,6 +16,8 @@
 
 #include "roadlog/processor/roadlog_event_manager.h"
 
+#include <algorithm>
+#include <limits>
 #include <utility>
 
 #include "absl/strings/str_cat.h"
@@ -33,7 +35,8 @@ void RoadlogEventManager::RegisterTriggers(
   }
   std::lock_guard<std::mutex> lock(mutex_);
   while (!pending_events.empty()) {
-    const auto event = trigger_arbiter_.RegisterTrigger(pending_events.front());
+    const auto event =
+        trigger_arbiter_.RegisterTrigger(ApplyDynamicSlice(pending_events.front()));
     UpdateEventStateLocked(event, segment_manager);
     pending_events.pop_front();
   }
@@ -67,6 +70,10 @@ bool RoadlogEventManager::PrepareExportPlan(
       trigger_arbiter_.GetExportCandidates(current_time, shutting_down);
   std::lock_guard<std::mutex> lock(mutex_);
   for (const auto& candidate : candidates) {
+    if (drop_background_events_ &&
+        candidate.highest_priority == TriggerPriority::kP2Background) {
+      continue;
+    }
     auto event_iter = events_.find(candidate.event_id);
     if (event_iter == events_.end()) {
       continue;
@@ -121,10 +128,54 @@ void RoadlogEventManager::FinalizeExport(
   events_.erase(event_iter);
 }
 
+void RoadlogEventManager::SetDynamicSlicePolicy(const double p0_scale,
+                                                const double p1_scale,
+                                                const double p2_scale) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  p0_slice_scale_ = std::max(0.0, p0_scale);
+  p1_slice_scale_ = std::max(0.0, p1_scale);
+  p2_slice_scale_ = std::max(0.0, p2_scale);
+}
+
+void RoadlogEventManager::SetDropBackgroundEvents(
+    const bool drop_background_events) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  drop_background_events_ = drop_background_events;
+}
+
+TriggerEvent RoadlogEventManager::ApplyDynamicSlice(const TriggerEvent& event) const {
+  TriggerEvent adjusted = event;
+  double scale = p1_slice_scale_;
+  if (event.priority == TriggerPriority::kP0Critical) {
+    scale = p0_slice_scale_;
+  } else if (event.priority == TriggerPriority::kP2Background) {
+    scale = p2_slice_scale_;
+  }
+  const auto clamp_to_u64 = [](const long double value) -> uint64_t {
+    if (value <= 0.0L) {
+      return 0ULL;
+    }
+    if (value >= static_cast<long double>(std::numeric_limits<uint64_t>::max())) {
+      return std::numeric_limits<uint64_t>::max();
+    }
+    return static_cast<uint64_t>(value);
+  };
+  adjusted.backward_time =
+      clamp_to_u64(static_cast<long double>(adjusted.backward_time) * scale);
+  adjusted.forward_time =
+      clamp_to_u64(static_cast<long double>(adjusted.forward_time) * scale);
+  adjusted.begin_time = adjusted.trigger_time > adjusted.backward_time
+                            ? adjusted.trigger_time - adjusted.backward_time
+                            : 0;
+  adjusted.end_time = adjusted.trigger_time + adjusted.forward_time;
+  return adjusted;
+}
+
 bool RoadlogEventManager::EventMatchesPlan(
     const ArbitratedEvent& event, const RoadlogEventExportPlan& plan) const {
   const auto& planned = plan.metadata;
   if (event.event_id != planned.event_id || event.group != planned.group ||
+      event.highest_priority != planned.highest_priority ||
       event.first_trigger_time != planned.first_trigger_time ||
       event.last_trigger_time != planned.last_trigger_time ||
       event.window_begin_time != planned.window_begin_time ||
@@ -145,6 +196,7 @@ bool RoadlogEventManager::EventMatchesPlan(
     const auto& rhs = trigger_name_and_summary.second;
     if (lhs.trigger_name != rhs.trigger_name ||
         lhs.description != rhs.description || lhs.group != rhs.group ||
+        lhs.priority != rhs.priority ||
         lhs.first_trigger_time != rhs.first_trigger_time ||
         lhs.last_trigger_time != rhs.last_trigger_time ||
         lhs.backward_time != rhs.backward_time ||

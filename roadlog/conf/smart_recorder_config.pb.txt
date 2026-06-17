@@ -29,6 +29,7 @@ recorder_policy {
 triggers {
   trigger_name: "DriveEventTrigger"
   enabled: true
+  priority: P1_IMPORTANT
   backward_time: 30.0
   forward_time: 5.0
   cooldown_time: 10.0
@@ -38,6 +39,7 @@ triggers {
 triggers {
   trigger_name: "EmergencyModeTrigger"
   enabled: true
+  priority: P0_CRITICAL
   backward_time: 25.0
   forward_time: 10.0
   cooldown_time: 10.0
@@ -47,6 +49,7 @@ triggers {
 triggers {
   trigger_name: "HardBrakeTrigger"
   enabled: false
+  priority: P0_CRITICAL
   backward_time: 25.0
   forward_time: 10.0
   cooldown_time: 8.0
@@ -56,6 +59,7 @@ triggers {
 triggers {
   trigger_name: "RegularIntervalTrigger"
   enabled: false
+  priority: P2_BACKGROUND
   backward_time: 15
   forward_time: 15
   cooldown_time: 0
@@ -65,6 +69,7 @@ triggers {
 triggers {
   trigger_name: "SwerveTrigger"
   enabled: false
+  priority: P1_IMPORTANT
   backward_time: 15
   forward_time: 15
   cooldown_time: 8.0
@@ -74,8 +79,26 @@ triggers {
 triggers {
   trigger_name: "BumperCrashTrigger"
   enabled: true
+  priority: P0_CRITICAL
   backward_time: 60.0
   forward_time: 30.0
   cooldown_time: 15.0
   description: "triggered when bumper was pressed by car crashed happened"
+}
+
+runtime_protection {
+  storage_pause_p2_ratio: 0.90
+  storage_resume_p2_ratio: 0.80
+  cpu_overload_ratio: 0.95
+  cpu_recover_ratio: 0.80
+  normal_passive_trigger_hz: 10.0
+  degraded_passive_trigger_hz: 2.0
+  enable_thread_isolation: true
+  prefer_sched_idle: true
+  process_nice: 19
+  channel_frequency_guard {
+    min_interval_ms: 5.0
+    safety_max_rate_hz: 10.0
+    lock_duration_sec: 10
+  }
 }

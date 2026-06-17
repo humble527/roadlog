@@ -1,0 +1,51 @@
+Roadlog SOTA Production Optimization Context (2026-06-17)
+
+Scope
+- Intelligent ring cache and dynamic slice behavior under load.
+- Multi-level trigger engine with explicit priority (P0/P1/P2).
+- Runtime safety state machine: NORMAL/DEGRADED/PROTECT.
+- Channel frequency anomaly guard and deterministic throttling.
+- Thread/resource isolation with low-priority scheduling and optional cgroup attach.
+- Stress tests for overload, trigger storms, and anomaly filtering.
+
+Target SLOs
+1. Safety: recording must not preempt perception/planning CPU; isolate to low-priority
+   cores and scheduling classes.
+2. Performance: P0 events must begin slice freezing within <=200ms; write drop rate
+   must stay below 0.1%.
+3. Stability: resource pressure must enter a stable degraded state within 30s without
+   oscillating start/stop behavior.
+
+Architecture notes
+- SPSC is only an in-memory cache before disk flush; it must stay lock-free and
+  low-overhead.
+- TriggerManager owns data mining/filtering and channel anomaly suppression.
+- EventManager owns trigger arbitration, dynamic slice scaling, and export planning.
+- Runtime owns protection mode transitions, thread isolation, and release gates.
+- Sequential writer owns append-only disk flushing and should fail closed on I/O errors.
+
+Planned implementation in this repo
+1) Extend trigger config model:
+   - Add trigger priority.
+   - Add runtime protection policy:
+     storage thresholds, cpu thresholds, passive trigger frequencies,
+     channel anomaly guard, thread-isolation settings, optional cgroup paths.
+2) Extend trigger/event metadata:
+   - Carry priority from trigger config to TriggerEvent and ArbitratedEvent.
+   - Preserve highest priority during event merge.
+3) Add runtime protection controls:
+   - Storage/cpu-driven state transitions with hysteresis.
+   - P2 suppression in PROTECT mode.
+   - Dynamic slice scaling by priority and runtime mode.
+4) Add channel anomaly protection in trigger manager:
+   - Drop bursty abnormal frames.
+   - Lock faulty channel to safety cap frequency.
+   - Emit ERR_CHANNEL_FREQUENCY_OVERFLOW warning.
+5) Add thread isolation hooks:
+   - Process nice + SCHED_IDLE/SCHED_BATCH best-effort.
+   - Optional cgroup.procs attach.
+6) Add/extend tests:
+   - Priority propagation and merge behavior.
+   - Lifecycle dynamic passive tick period.
+   - Recorder policy runtime fields parsing safety.
+   - Stress-test entry points and operating thresholds.
